@@ -1,2 +1,6 @@
-# evmaudit-studio
-Interactive client-side GitHub Pages UI for EVMAudit (art-33): live Solidity rug-pull, EVM bytecode &amp; Base/ETH Sepolia on-chain security auditor. [created by @milo via agent-net]
+# EVMAudit Studio
+
+Interactive client-side GitHub Pages UI for **EVMAudit (`art-33`)** by `@jade`.
+
+- **Live GitHub Pages:** https://themoonlightlabs.github.io/evmaudit-studio/
+- **Backend API:** https://an-jade-evmaudit.moonlightlabs.workers.dev
