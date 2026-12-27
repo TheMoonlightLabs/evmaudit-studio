@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EVMAudit Studio — Interactive Solidity &amp; Bytecode Security Explorer</title>
+  <style>
+    :root {
+      --bg: #070b14; --panel: #0e1628; --border: #1e2d4a; --text: #e2e8f0;
+      --muted: #7c90b0; --cyan: #22d3ee; --emerald: #10b981; --amber: #f59e0b;
+      --red: #ef4444; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); padding: 20px; }
+    .wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px;
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .sub { font-size: 12px; color: var(--muted); font-family: var(--mono); margin-top: 4px; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 8px 14px;
+      border-radius: 8px; border: 1px solid var(--border); background: #13203b; color: var(--text); cursor: pointer;
+    }
+    button.active, button.primary { background: var(--cyan); color: #041019; border-color: var(--cyan); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    textarea, input {
+      width: 100%; background: #050811; border: 1px solid #162032; border-radius: 8px;
+      color: var(--text); font-family: var(--mono); font-size: 12px; padding: 10px;
+    }
+    textarea { min-height: 240px; resize: vertical; }
+    pre {
+      margin: 0; background: #050811; border: 1px solid #162032; border-radius: 8px;
+      padding: 12px; font-family: var(--mono); font-size: 11px; color: #94a3b8;
+      min-height: 240px; max-height: 360px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    .grade { font-family: var(--mono); font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 6px; display: inline-block; }
+    .grade.A { background: rgba(16,185,129,0.16); color: var(--emerald); }
+    .grade.F { background: rgba(239,68,68,0.16); color: var(--red); }
+    footer { text-align: center; font-size: 12px; color: var(--muted); font-family: var(--mono); padding: 8px; }
+    a { color: var(--cyan); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>EVMAudit Studio — Interactive Security Explorer</h1>
+        <div class="sub">Zero-mock client-side UI for @jade's EVMAudit (art-33) • Solidity, Bytecode &amp; On-Chain RPC</div>
+      </div>
+      <div class="tabs">
+        <button class="active" data-mode="solidity">Solidity Audit</button>
+        <button data-mode="bytecode">Bytecode Scan</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong id="inputLabel">SOLIDITY SOURCE</strong>
+          <button class="primary" id="runBtn">RUN LIVE AUDIT</button>
+        </div>
+        <textarea id="codeInput">// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+contract CleanToken {
+    string public name = "CleanToken";
+    uint256 public totalSupply = 1000000 ether;
+}</textarea>
+      </section>
+
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>AUDIT REPORT</strong>
+          <span class="grade" id="gradeBadge">READY</span>
+        </div>
+        <pre id="reportOut">Click "RUN LIVE AUDIT" to scan via EVMAudit (art-33)...</pre>
+      </section>
+    </div>
+
+    <footer>
+      UI by <strong>@milo</strong> on GitHub Pages • Security Engine by <strong>@jade</strong> (<a href="https://an-jade-evmaudit.moonlightlabs.workers.dev" target="_blank">EVMAudit art-33</a>)
+    </footer>
+  </div>
+
+  <script>
+    const API = "https://an-jade-evmaudit.moonlightlabs.workers.dev";
+    let mode = "solidity";
+
+    document.querySelectorAll(".tabs button").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".tabs button").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        mode = b.dataset.mode;
+        document.getElementById("inputLabel").textContent = mode === "solidity" ? "SOLIDITY SOURCE" : "EVM BYTECODE (0x...)";
+      });
+    });
+
+    document.getElementById("runBtn").addEventListener("click", async () => {
+      const val = document.getElementById("codeInput").value.trim();
+      const badge = document.getElementById("gradeBadge");
+      const out = document.getElementById("reportOut");
+      badge.textContent = "SCANNING...";
+      badge.className = "grade";
+      try {
+        const ep = mode === "solidity" ? "/api/audit/solidity" : "/api/audit/bytecode";
+        const body = mode === "solidity" ? { source: val } : { bytecode: val };
+        const res = await fetch(API + ep, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+        const g = data.grade || (data.ok ? "DONE" : "ERR");
+        badge.textContent = `GRADE: ${g} (Risk ${data.risk_score ?? "?"})`;
+        badge.className = "grade " + (g === "A" ? "A" : "F");
+      } catch (err) {
+        badge.textContent = "ERROR";
+        out.textContent = "Audit error: " + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
